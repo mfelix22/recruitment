@@ -15,7 +15,8 @@ COPY public/ ./public/
 RUN npm run build
 
 # ─── Stage 2: PHP + Apache ────────────────────────────────────────────────────
-FROM php:8.2-apache
+# Pinned to >= 8.2.35: fixes CVE-2026-109618 / CVE-2026-109619 (php2shell, critical RCE in mod_php)
+FROM php:8.2.36-apache
 
 # Enable Apache modules required by Laravel
 RUN a2enmod rewrite headers
@@ -62,6 +63,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xml \
         dom \
  && rm -rf /var/lib/apt/lists/*
+
+# Defense-in-depth hardening (not a substitute for the patched base image):
+# the php2shell exploit path abuses multipart upload progress tracking
+RUN printf 'session.upload_progress.enabled=0\n' > /usr/local/etc/php/conf.d/zz-security.ini
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
